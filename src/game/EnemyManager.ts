@@ -21,11 +21,22 @@ function buildZombieBodyGeo(): THREE.BufferGeometry {
 }
 
 function buildZombieEyesGeo(): THREE.BufferGeometry {
-  const eyeL = new THREE.BoxGeometry(0.06, 0.045, 0.06);
-  eyeL.translate(-0.07, 1.0, 0.24);
-  const eyeR = new THREE.BoxGeometry(0.06, 0.045, 0.06);
-  eyeR.translate(0.07, 1.0, 0.24);
+  // Goofy asymmetrical eyes (cross-eyed comic look)
+  const eyeL = new THREE.BoxGeometry(0.075, 0.06, 0.06);
+  eyeL.translate(-0.065, 1.02, 0.24);
+  const eyeR = new THREE.BoxGeometry(0.055, 0.045, 0.06);
+  eyeR.translate(0.075, 0.98, 0.24);
   return mergeGeometries([eyeL, eyeR])!;
+}
+
+function buildZombiePropGeo(): THREE.BufferGeometry {
+  // Crooked tie on chest + headband/goggle band on forehead
+  const tie = new THREE.BoxGeometry(0.09, 0.28, 0.04);
+  tie.rotateZ(0.22);
+  tie.translate(0.02, 0.62, 0.16);
+  const band = new THREE.BoxGeometry(0.4, 0.07, 0.4);
+  band.translate(0, 1.07, 0.08);
+  return mergeGeometries([tie, band])!;
 }
 
 export type ZombieKind = 'shambler' | 'runner' | 'brute' | 'spitter';
@@ -115,6 +126,7 @@ export class EnemyManager {
 
   private readonly mesh: THREE.InstancedMesh;
   private readonly eyeMesh: THREE.InstancedMesh;
+  private readonly propMesh: THREE.InstancedMesh;
   private readonly scratchMatrix = new THREE.Matrix4();
   private readonly scratchPos = new THREE.Vector3();
   private readonly scratchScale = new THREE.Vector3();
@@ -157,13 +169,20 @@ export class EnemyManager {
     this.mesh.count = 0;
 
     const eyeGeo = buildZombieEyesGeo();
-    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
     this.eyeMesh = new THREE.InstancedMesh(eyeGeo, eyeMat, MAX_ZOMBIES);
     this.eyeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.eyeMesh.frustumCulled = false;
     this.eyeMesh.count = 0;
 
-    scene.add(this.mesh, this.eyeMesh);
+    const propGeo = buildZombiePropGeo();
+    const propMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4 });
+    this.propMesh = new THREE.InstancedMesh(propGeo, propMat, MAX_ZOMBIES);
+    this.propMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.propMesh.frustumCulled = false;
+    this.propMesh.count = 0;
+
+    scene.add(this.mesh, this.eyeMesh, this.propMesh);
   }
 
   spawnZombie(kind: ZombieKind, hpScale = 1, x?: number, z = SPAWN_Z): boolean {
@@ -311,16 +330,30 @@ export class EnemyManager {
       this.scratchMatrix.compose(this.scratchPos, this.scratchQuat, this.scratchScale);
       this.mesh.setMatrixAt(renderIdx, this.scratchMatrix);
       this.eyeMesh.setMatrixAt(renderIdx, this.scratchMatrix);
+      this.propMesh.setMatrixAt(renderIdx, this.scratchMatrix);
       this.scratchColor.setHex(colorHex);
       this.mesh.setColorAt(renderIdx, this.scratchColor);
+      const propHex =
+        zmb.kind === 'runner'
+          ? 0xf43f5e // Neon pink sweatband
+          : zmb.kind === 'spitter'
+            ? 0x38bdf8 // Lab goggles
+            : zmb.kind === 'brute'
+              ? 0x475569 // Gym barbell collar
+              : 0xdc2626; // Red crooked office tie
+      this.scratchColor.setHex(propHex);
+      this.propMesh.setColorAt(renderIdx, this.scratchColor);
       renderIdx++;
     });
 
     this.mesh.count = renderIdx;
     this.eyeMesh.count = renderIdx;
+    this.propMesh.count = renderIdx;
     this.mesh.instanceMatrix.needsUpdate = true;
     this.eyeMesh.instanceMatrix.needsUpdate = true;
+    this.propMesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    if (this.propMesh.instanceColor) this.propMesh.instanceColor.needsUpdate = true;
 
     // Update acid pools
     for (let i = this.acidPools.length - 1; i >= 0; i--) {
@@ -350,6 +383,7 @@ export class EnemyManager {
     this.grid.clear();
     this.mesh.count = 0;
     this.eyeMesh.count = 0;
+    this.propMesh.count = 0;
     this.killsThisRun = 0;
     for (const p of this.acidPools) {
       this.scene.remove(p.mesh);

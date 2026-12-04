@@ -244,9 +244,20 @@ export class ShelterUI {
       const isDeployed = this.save.deployedHeroIds.includes(h.id);
 
       const card = el('div', { class: isLead ? 'card selected' : 'card' });
-      card.append(
+      const hexStr = `#${h.colorHex.toString(16).padStart(6, '0')}`;
+      const headerRow = el(
+        'div',
+        { style: 'display:flex;align-items:center;gap:0.55rem;' },
+        el('span', {
+          'aria-hidden': 'true',
+          style: `display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:8px;background:${hexStr};color:#0f172a;font-weight:900;font-size:0.9rem;border:2px solid rgba(255,255,255,0.45);flex-shrink:0;`,
+        }, h.name.slice(0, 2).toUpperCase()),
         el('strong', {}, `${h.name} ${unlocked ? `(Lv.${lvl}/${maxLvl})` : '(Locked)'}`),
+      );
+      card.append(
+        headerRow,
         el('div', { style: 'font-size:0.82rem;color:var(--text-muted);' }, `${h.role} • ${h.faction}`),
+        el('div', { style: 'font-size:0.78rem;color:#fde68a;font-style:italic;' }, `"${h.tagline}"`),
         el('div', { style: 'font-size:0.82rem;' }, `DPS: ${stats.dps} | HP: ${stats.hp}`),
         el('div', { style: 'font-size:0.8rem;color:var(--text-muted);' }, `Ult: ${h.ultimateName}`),
       );

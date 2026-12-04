@@ -82,22 +82,58 @@ export class BossManager {
     armR.rotation.x = -0.35;
     armR.castShadow = true;
 
-    // Head + horns + glowing eyes
+    // Head + tiny traffic-cone horn + goofy underbite + glowing eyes
     const head = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.05, 1.15), skinMat);
     head.position.set(0, 4.05, 0.25);
     head.castShadow = true;
 
-    const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.7, 6), darkMetalMat);
-    hornL.position.set(-0.55, 4.65, 0.2);
-    hornL.rotation.z = 0.45;
-    const hornR = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.7, 6), darkMetalMat);
-    hornR.position.set(0.55, 4.65, 0.2);
-    hornR.rotation.z = -0.45;
+    const coneHorn = new THREE.Mesh(
+      new THREE.ConeGeometry(0.24, 0.72, 10),
+      new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 }),
+    );
+    coneHorn.position.set(0.12, 4.88, 0.28);
+    coneHorn.rotation.z = -0.18;
 
-    const eyeGeo = new THREE.BoxGeometry(0.22, 0.14, 0.15);
+    const toothGeo = new THREE.BoxGeometry(0.16, 0.22, 0.14);
+    const toothMat = new THREE.MeshStandardMaterial({ color: 0xfefce8, roughness: 0.3 });
+    const toothL = new THREE.Mesh(toothGeo, toothMat);
+    toothL.position.set(-0.26, 3.74, 0.86);
+    const toothR = new THREE.Mesh(toothGeo, toothMat);
+    toothR.position.set(0.26, 3.74, 0.86);
+
+    // STOP sign jammed into left shoulder pauldron
+    const stopCanvas = document.createElement('canvas');
+    stopCanvas.width = 128;
+    stopCanvas.height = 128;
+    const sCtx = stopCanvas.getContext('2d')!;
+    sCtx.fillStyle = '#dc2626';
+    sCtx.fillRect(0, 0, 128, 128);
+    sCtx.strokeStyle = '#ffffff';
+    sCtx.lineWidth = 8;
+    sCtx.strokeRect(8, 8, 112, 112);
+    sCtx.fillStyle = '#ffffff';
+    sCtx.font = '900 36px system-ui, sans-serif';
+    sCtx.textAlign = 'center';
+    sCtx.textBaseline = 'middle';
+    sCtx.fillText('STOP', 64, 64);
+    const stopTex = new THREE.CanvasTexture(stopCanvas);
+    stopTex.colorSpace = THREE.SRGBColorSpace;
+
+    const stopPole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.5, 6), darkMetalMat);
+    stopPole.position.set(-1.95, 4.25, -0.1);
+    stopPole.rotation.z = 0.28;
+    const stopSign = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.62, 0.62, 0.1, 8),
+      new THREE.MeshStandardMaterial({ map: stopTex, roughness: 0.35 }),
+    );
+    stopSign.rotation.x = Math.PI / 2;
+    stopSign.rotation.z = 0.28;
+    stopSign.position.set(-2.12, 4.88, -0.05);
+
+    const eyeGeo = new THREE.BoxGeometry(0.24, 0.16, 0.15);
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
     const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
-    eyeL.position.set(-0.26, 4.12, 0.82);
+    eyeL.position.set(-0.26, 4.18, 0.82);
     const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
     eyeR.position.set(0.26, 4.12, 0.82);
 
@@ -113,8 +149,11 @@ export class BossManager {
       armL,
       armR,
       head,
-      hornL,
-      hornR,
+      coneHorn,
+      toothL,
+      toothR,
+      stopPole,
+      stopSign,
       eyeL,
       eyeR,
     );

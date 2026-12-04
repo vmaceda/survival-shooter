@@ -16,6 +16,7 @@ export interface HeroDefinition {
   baseHp: number;
   unlockCost: Partial<Resources>;
   colorHex: number;
+  tagline: string;
 }
 
 export const HERO_CATALOG: readonly HeroDefinition[] = [
@@ -31,6 +32,7 @@ export const HERO_CATALOG: readonly HeroDefinition[] = [
     baseHp: 110,
     unlockCost: {},
     colorHex: 0xef4444,
+    tagline: 'Taped 3 extra scopes onto a minigun. Helmet still slips over one eye.',
   },
   {
     id: 'dawn_aria',
@@ -44,6 +46,7 @@ export const HERO_CATALOG: readonly HeroDefinition[] = [
     baseHp: 120,
     unlockCost: {},
     colorHex: 0x38bdf8,
+    tagline: 'Converted an espresso machine into a freeze-ray. Permanently unimpressed.',
   },
   {
     id: 'iron_titan',
@@ -57,6 +60,7 @@ export const HERO_CATALOG: readonly HeroDefinition[] = [
     baseHp: 170,
     unlockCost: {},
     colorHex: 0xf59e0b,
+    tagline: 'Fridge-sized armor, duct-taped traffic cone, upside-down walkie-talkie.',
   },
   {
     id: 'vanguard_blaze',
@@ -70,6 +74,7 @@ export const HERO_CATALOG: readonly HeroDefinition[] = [
     baseHp: 105,
     unlockCost: { food: 180, wood: 140 },
     colorHex: 0xf97316,
+    tagline: 'Always keeps a marshmallow skewered on his bayonet for mid-battle snacks.',
   },
   {
     id: 'vanguard_mara',
@@ -83,6 +88,7 @@ export const HERO_CATALOG: readonly HeroDefinition[] = [
     baseHp: 135,
     unlockCost: { food: 220, power: 140 },
     colorHex: 0xfb7185,
+    tagline: 'Carries a novelty giant syringe filled with triple-shot espresso.',
   },
   {
     id: 'dawn_kael',
@@ -96,6 +102,7 @@ export const HERO_CATALOG: readonly HeroDefinition[] = [
     baseHp: 100,
     unlockCost: { wood: 200, power: 180 },
     colorHex: 0x0ea5e9,
+    tagline: 'His rifle barrel is taller than he is. Wears a highway tarp as a cape.',
   },
   {
     id: 'dawn_lyra',
@@ -109,6 +116,7 @@ export const HERO_CATALOG: readonly HeroDefinition[] = [
     baseHp: 185,
     unlockCost: { food: 250, techCores: 15 },
     colorHex: 0x22d3ee,
+    tagline: 'Built jetpack wings out of highway exit signs.',
   },
   {
     id: 'iron_brick',
@@ -122,6 +130,7 @@ export const HERO_CATALOG: readonly HeroDefinition[] = [
     baseHp: 210,
     unlockCost: { wood: 260, power: 200 },
     colorHex: 0xeab308,
+    tagline: 'Literally shaped like a cinderblock with legs and a yellow hard-hat.',
   },
   {
     id: 'iron_nova',
@@ -135,6 +144,7 @@ export const HERO_CATALOG: readonly HeroDefinition[] = [
     baseHp: 130,
     unlockCost: { power: 240, techCores: 20 },
     colorHex: 0xa855f7,
+    tagline: 'Drops a giant Wi-Fi router that zaps zombies whenever it loses signal.',
   },
 ];
 

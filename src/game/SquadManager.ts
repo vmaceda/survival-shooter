@@ -108,6 +108,7 @@ export class SquadManager {
   private readonly visorMesh: THREE.InstancedMesh;
   private readonly gunMesh: THREE.InstancedMesh;
   private readonly shieldRing: THREE.Mesh;
+  private readonly leadHeroGroup = new THREE.Group();
 
   private readonly scratchMatrix = new THREE.Matrix4();
   private readonly scratchPos = new THREE.Vector3();
@@ -175,14 +176,141 @@ export class SquadManager {
     this.shieldRing.position.set(0, 0.06, this.z);
     this.shieldRing.visible = false;
 
-    scene.add(this.bodyMesh, this.helmetMesh, this.visorMesh, this.gunMesh, this.shieldRing);
+    scene.add(
+      this.bodyMesh,
+      this.helmetMesh,
+      this.visorMesh,
+      this.gunMesh,
+      this.shieldRing,
+      this.leadHeroGroup,
+    );
+    this.buildLeadHeroProps('vanguard_rex', leadColorHex);
     for (let i = 0; i < MAX_VISUAL_SOLDIERS; i++) {
       this.muzzlePositions.push(new THREE.Vector3());
     }
     this.updateInstances();
   }
 
-  reset(startingSoldiers: number, maxHp: number, leadColorHex: number): void {
+  private buildLeadHeroProps(heroId: string, colorHex: number): void {
+    while (this.leadHeroGroup.children.length > 0) {
+      this.leadHeroGroup.remove(this.leadHeroGroup.children[0]!);
+    }
+
+    const armorMat = new THREE.MeshStandardMaterial({
+      color: colorHex,
+      roughness: 0.38,
+      metalness: 0.35,
+    });
+    const darkMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      roughness: 0.4,
+      metalness: 0.65,
+    });
+    const visorMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+
+    // Chunky hero body + oversized slightly crooked helmet
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.56, 0.34), armorMat);
+    torso.position.y = 0.62;
+    torso.castShadow = true;
+
+    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.38, 0.28), darkMat);
+    legs.position.y = 0.2;
+    legs.castShadow = true;
+
+    const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), armorMat);
+    helmet.position.set(0, 1.08, 0);
+    helmet.rotation.z = 0.16; // Comically tilted over one eye
+    helmet.castShadow = true;
+
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.16), visorMat);
+    visor.position.set(0, 1.05, -0.2);
+    visor.rotation.z = 0.12;
+
+    this.leadHeroGroup.add(legs, torso, helmet, visor);
+
+    // Hero-specific funny props
+    if (heroId === 'iron_titan' || heroId === 'iron_brick') {
+      // Traffic cone taped to shoulder + chunky riot shield
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(0.16, 0.42, 10),
+        new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.4 }),
+      );
+      cone.position.set(-0.34, 1.1, 0);
+      cone.rotation.z = 0.22;
+      const shield = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, 0.85, 0.55),
+        new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.5, roughness: 0.35 }),
+      );
+      shield.position.set(-0.42, 0.62, -0.28);
+      shield.rotation.y = 0.45;
+      this.leadHeroGroup.add(cone, shield);
+    } else if (heroId === 'vanguard_blaze') {
+      // Orange fuel tank + marshmallow skewered on bayonet
+      const tank = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.14, 0.14, 0.45, 8),
+        new THREE.MeshStandardMaterial({ color: 0xf97316 }),
+      );
+      tank.position.set(0, 0.66, 0.25);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.72, 8), darkMat);
+      barrel.rotation.x = Math.PI / 2;
+      barrel.position.set(0.25, 0.64, -0.44);
+      const marsh = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.08, 0.14, 8),
+        new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.8 }),
+      );
+      marsh.position.set(0.25, 0.72, -0.82);
+      this.leadHeroGroup.add(tank, barrel, marsh);
+    } else if (heroId === 'dawn_aria') {
+      // Espresso-freeze tank with glowing cyan ice block
+      const tank = new THREE.Mesh(
+        new THREE.BoxGeometry(0.32, 0.42, 0.24),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+      );
+      tank.position.set(0, 0.68, 0.26);
+      this.leadHeroGroup.add(tank);
+    } else if (heroId === 'dawn_lyra') {
+      // Highway exit-sign wings
+      const signMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.4 });
+      const wingL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.32, 0.06), signMat);
+      wingL.position.set(-0.48, 0.78, 0.22);
+      wingL.rotation.z = 0.35;
+      const wingR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.32, 0.06), signMat);
+      wingR.position.set(0.48, 0.78, 0.22);
+      wingR.rotation.z = -0.35;
+      this.leadHeroGroup.add(wingL, wingR);
+    } else if (heroId === 'vanguard_mara') {
+      // Giant novelty syringe on back
+      const syr = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.09, 0.09, 0.65, 8),
+        new THREE.MeshBasicMaterial({ color: 0xfb7185 }),
+      );
+      syr.position.set(0, 0.78, 0.26);
+      syr.rotation.z = -0.35;
+      this.leadHeroGroup.add(syr);
+    } else if (heroId === 'iron_nova') {
+      // Glowing Wi-Fi router antenna
+      const ant = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.03, 0.03, 0.55, 6),
+        new THREE.MeshBasicMaterial({ color: 0xc084fc }),
+      );
+      ant.position.set(0.16, 1.15, 0.2);
+      this.leadHeroGroup.add(ant);
+    } else {
+      // Cmdr. Rex / Sniper Kael: absurdly over-engineered triple-scope gun
+      const bigGun = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.85, 8), darkMat);
+      bigGun.rotation.x = Math.PI / 2;
+      bigGun.position.set(0.28, 0.62, -0.45);
+      const scope = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.05, 0.05, 0.3, 6),
+        new THREE.MeshBasicMaterial({ color: 0xef4444 }),
+      );
+      scope.rotation.x = Math.PI / 2;
+      scope.position.set(0.28, 0.76, -0.4);
+      this.leadHeroGroup.add(bigGun, scope);
+    }
+  }
+
+  reset(startingSoldiers: number, maxHp: number, leadColorHex: number, leadHeroId = 'vanguard_rex'): void {
     this.x = 0;
     this.bankAngle = 0;
     this.soldierCount = Math.max(1, startingSoldiers);
@@ -194,6 +322,7 @@ export class SquadManager {
     this.ultCharge = 35;
     this.overdriveTimer = 0;
     (this.visorMesh.material as THREE.MeshBasicMaterial).color.setHex(leadColorHex);
+    this.buildLeadHeroProps(leadHeroId, leadColorHex);
     this.updateInstances();
   }
 
@@ -271,6 +400,10 @@ export class SquadManager {
     this.ultCharge = Math.min(100, this.ultCharge + dt * 5.5 * ultChargeMult);
     this.shieldRing.visible = this.invulnTimer > 0 || this.overdriveTimer > 0;
     this.shieldRing.position.set(this.x, 0.08, this.z);
+    const heroBob = Math.abs(Math.sin(this.time * 11)) * 0.09;
+    this.leadHeroGroup.position.set(this.x, heroBob, this.z - 0.68);
+    this.leadHeroGroup.rotation.z = this.bankAngle;
+    this.leadHeroGroup.visible = this.soldierCount > 0;
     if (this.overdriveTimer > 0) {
       (this.shieldRing.material as THREE.MeshBasicMaterial).color.setHex(0xfacc15);
       this.shieldRing.scale.setScalar(1 + Math.sin(this.time * 12) * 0.08);

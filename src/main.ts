@@ -92,6 +92,10 @@ const shelterUI = new ShelterUI(
   (updated) => {
     save = updated;
     saveManager.save(save);
+    if (appState === 'MENU') {
+      const lead = getHeroById(save.deployedHeroIds[0]);
+      squad.reset(6, 100, lead.colorHex, lead.id);
+    }
   },
   (mode, stageNum) => startRun(mode, stageNum),
   () => {
@@ -132,7 +136,7 @@ function startRun(mode: GameMode, stageNum: number): void {
   const lead = getHeroById(save.deployedHeroIds[0]);
   const leadStats = getHeroEffectiveStats(lead, save.heroLevels[lead.id] ?? 1);
 
-  squad.reset(meta.startingSoldiers + 2, leadStats.hp * meta.squadHpMult, lead.colorHex);
+  squad.reset(meta.startingSoldiers + 2, leadStats.hp * meta.squadHpMult, lead.colorHex, lead.id);
   weapons.reset();
   gates.reset();
   barrels.reset();
@@ -185,7 +189,7 @@ function returnToMenu(): void {
   weapons.reset();
   boss.clear();
   const lead = getHeroById(save.deployedHeroIds[0]);
-  squad.reset(6, 100, lead.colorHex);
+  squad.reset(6, 100, lead.colorHex, lead.id);
   shelterUI.setSave(save);
   shelterUI.setVisible(true);
 }
@@ -600,6 +604,7 @@ const loop = new GameLoop(fixedUpdate, renderFrame, () => {
   }),
 };
 
-squad.reset(6, 100, getHeroById(save.deployedHeroIds[0]).colorHex);
+const initialLead = getHeroById(save.deployedHeroIds[0]);
+squad.reset(6, 100, initialLead.colorHex, initialLead.id);
 loop.start();
 shelterUI.setVisible(true);
