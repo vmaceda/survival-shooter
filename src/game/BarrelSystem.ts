@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createBarrelHazardTexture, createSupplyCrateTexture } from './ProceduralTextures.ts';
 import { CORRIDOR_HALF_WIDTH, SPAWN_Z, SQUAD_Z } from './World.ts';
 
 export type BarrelKind = 'explosive' | 'supply';
@@ -15,10 +16,18 @@ export interface BarrelEntity {
 
 export class BarrelSystem {
   public readonly barrels: BarrelEntity[] = [];
-  private readonly explosiveGeo = new THREE.CylinderGeometry(0.55, 0.55, 1.3, 12);
-  private readonly supplyGeo = new THREE.BoxGeometry(1.1, 1.1, 1.1);
-  private readonly explosiveMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 });
-  private readonly supplyMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.4 });
+  private readonly explosiveGeo = new THREE.CylinderGeometry(0.55, 0.58, 1.35, 16);
+  private readonly supplyGeo = new THREE.BoxGeometry(1.15, 1.15, 1.15);
+  private readonly explosiveMat = new THREE.MeshStandardMaterial({
+    map: createBarrelHazardTexture(),
+    roughness: 0.38,
+    metalness: 0.35,
+  });
+  private readonly supplyMat = new THREE.MeshStandardMaterial({
+    map: createSupplyCrateTexture(),
+    roughness: 0.42,
+    metalness: 0.25,
+  });
 
   constructor(private readonly scene: THREE.Scene) {}
 
@@ -29,6 +38,8 @@ export class BarrelSystem {
       kind === 'explosive' ? this.explosiveGeo : this.supplyGeo,
       kind === 'explosive' ? this.explosiveMat : this.supplyMat,
     );
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     mesh.position.set(laneX, 0.65, z);
     this.scene.add(mesh);
 

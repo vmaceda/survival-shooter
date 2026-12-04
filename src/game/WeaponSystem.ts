@@ -51,7 +51,8 @@ export class WeaponSystem {
       }),
     );
 
-    const geo = new THREE.BoxGeometry(0.14, 0.14, 0.52);
+    const geo = new THREE.CapsuleGeometry(0.065, 0.52, 4, 6);
+    geo.rotateX(Math.PI / 2);
     const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
     this.mesh = new THREE.InstancedMesh(geo, mat, MAX_PROJECTILES);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -82,6 +83,7 @@ export class WeaponSystem {
     aoeMult: number,
     hasTargets: boolean,
     audio: AudioEngine,
+    onMuzzleFire?: (x: number, y: number, z: number, colorHex: number) => void,
   ): void {
     if (this.weaponTimer > 0) {
       this.weaponTimer -= dt;
@@ -150,6 +152,9 @@ export class WeaponSystem {
 
       for (let e = 0; e < emitters; e++) {
         const muzzle = squad.getMuzzlePosition(Math.floor((e / emitters) * visCount));
+        if (onMuzzleFire && e < 6) {
+          onMuzzleFire(muzzle.x, muzzle.y, muzzle.z, color);
+        }
         for (let p = 0; p < pellets; p++) {
           const slot = this.pool.acquire();
           if (!slot) break;

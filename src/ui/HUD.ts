@@ -77,13 +77,13 @@ export class HUD {
       el('div', { class: 'resource-row' }, progressWrap, this.pauseBtn),
     );
 
-    this.bossLabel = el('div', { style: 'font-size:0.85rem;font-weight:700;margin-bottom:4px;' }, 'BOSS');
-    this.bossFill = el('div', { class: 'progress-fill', style: 'background:#ef4444;' });
+    this.bossLabel = el('div', { style: 'font-size:0.88rem;font-weight:800;letter-spacing:0.04em;color:#fecaca;' }, 'BOSS');
+    this.bossFill = el('div', { class: 'progress-fill', style: 'background:linear-gradient(90deg,#dc2626,#f97316);box-shadow:0 0 10px rgba(239,68,68,0.8);' });
     this.bossBarWrap = el(
       'div',
       {
-        class: 'hud-pill',
-        style: 'align-self:center;width:min(420px,90%);display:none;',
+        class: 'hud-pill hud-boss-pill',
+        style: 'align-self:center;width:min(440px,90%);display:none;',
       },
       this.bossLabel,
       el('div', { class: 'progress-track', style: 'width:100%;height:14px;' }, this.bossFill),
@@ -135,7 +135,7 @@ export class HUD {
     this.progressFill.style.width = `${Math.round(Math.max(0, Math.min(1, snap.progressRatio)) * 100)}%`;
 
     if (snap.bossName) {
-      this.bossBarWrap.style.display = 'block';
+      this.bossBarWrap.style.display = 'flex';
       this.bossLabel.textContent = `BOSS: ${snap.bossName}`;
       this.bossFill.style.width = `${Math.round(Math.max(0, Math.min(1, snap.bossHpRatio)) * 100)}%`;
     } else {
@@ -147,10 +147,11 @@ export class HUD {
     this.dashBtn.textContent =
       snap.dashCooldown > 0 ? `Dash (${snap.dashCooldown.toFixed(1)}s)` : `Dash [${g.dash}]`;
 
-    this.ultBtn.disabled = snap.ultCharge < 100;
-    this.ultBtn.textContent =
-      snap.ultCharge >= 100
-        ? `${snap.ultName} READY [${g.ult}]`
-        : `${snap.ultName} (${Math.floor(snap.ultCharge)}%)`;
+    const ultReady = snap.ultCharge >= 100;
+    this.ultBtn.disabled = !ultReady;
+    this.ultBtn.className = ultReady ? 'btn btn-ult-ready interactive' : 'btn btn-primary interactive';
+    this.ultBtn.textContent = ultReady
+      ? `${snap.ultName} READY [${g.ult}]`
+      : `${snap.ultName} (${Math.floor(snap.ultCharge)}%)`;
   }
 }

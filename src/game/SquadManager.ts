@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { CORRIDOR_HALF_WIDTH, SQUAD_Z } from './World.ts';
 
 export const MAX_VISUAL_SOLDIERS = 48;
@@ -56,6 +57,39 @@ export function computeSquadCondense(
   };
 }
 
+function buildTrooperBodyGeo(): THREE.BufferGeometry {
+  const legL = new THREE.CapsuleGeometry(0.085, 0.24, 4, 6);
+  legL.translate(-0.11, 0.2, 0);
+  const legR = new THREE.CapsuleGeometry(0.085, 0.24, 4, 6);
+  legR.translate(0.11, 0.2, 0);
+  const torso = new THREE.BoxGeometry(0.38, 0.42, 0.24);
+  torso.translate(0, 0.56, 0);
+  const padL = new THREE.BoxGeometry(0.14, 0.16, 0.24);
+  padL.translate(-0.24, 0.68, 0);
+  const padR = new THREE.BoxGeometry(0.14, 0.16, 0.24);
+  padR.translate(0.24, 0.68, 0);
+  const pack = new THREE.BoxGeometry(0.26, 0.3, 0.14);
+  pack.translate(0, 0.58, 0.17);
+  return mergeGeometries([legL, legR, torso, padL, padR, pack])!;
+}
+
+function buildTrooperHelmetGeo(): THREE.BufferGeometry {
+  const dome = new THREE.SphereGeometry(0.185, 10, 8);
+  dome.translate(0, 0.92, 0);
+  const brim = new THREE.BoxGeometry(0.32, 0.06, 0.22);
+  brim.translate(0, 0.96, -0.07);
+  return mergeGeometries([dome, brim])!;
+}
+
+function buildTrooperGunGeo(): THREE.BufferGeometry {
+  const receiver = new THREE.BoxGeometry(0.1, 0.13, 0.44);
+  receiver.translate(0.18, 0.56, -0.24);
+  const barrel = new THREE.CylinderGeometry(0.032, 0.032, 0.36, 6);
+  barrel.rotateX(Math.PI / 2);
+  barrel.translate(0.18, 0.58, -0.56);
+  return mergeGeometries([receiver, barrel])!;
+}
+
 export class SquadManager {
   public x = 0;
   public readonly z = SQUAD_Z;
@@ -70,44 +104,78 @@ export class SquadManager {
   public overdriveTimer = 0;
 
   private readonly bodyMesh: THREE.InstancedMesh;
+  private readonly helmetMesh: THREE.InstancedMesh;
   private readonly visorMesh: THREE.InstancedMesh;
+  private readonly gunMesh: THREE.InstancedMesh;
   private readonly shieldRing: THREE.Mesh;
+
   private readonly scratchMatrix = new THREE.Matrix4();
   private readonly scratchPos = new THREE.Vector3();
   private readonly scratchScale = new THREE.Vector3();
   private readonly scratchQuat = new THREE.Quaternion();
+  private readonly scratchEuler = new THREE.Euler();
   private readonly scratchColor = new THREE.Color();
 
   private readonly muzzlePositions: THREE.Vector3[] = [];
   private dashDir = 0;
+  private bankAngle = 0;
   private time = 0;
 
   constructor(scene: THREE.Scene, leadColorHex: number) {
-    const bodyGeo = new THREE.BoxGeometry(0.46, 0.85, 0.46);
-    const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 });
+    const bodyGeo = buildTrooperBodyGeo();
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      roughness: 0.42,
+      metalness: 0.25,
+    });
     this.bodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMat, MAX_VISUAL_SOLDIERS);
     this.bodyMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.bodyMesh.castShadow = true;
+    this.bodyMesh.receiveShadow = true;
     this.bodyMesh.frustumCulled = false;
 
-    const visorGeo = new THREE.BoxGeometry(0.36, 0.16, 0.2);
+    const helmetGeo = buildTrooperHelmetGeo();
+    const helmetMat = new THREE.MeshStandardMaterial({
+      color: 0x334155,
+      roughness: 0.35,
+      metalness: 0.45,
+    });
+    this.helmetMesh = new THREE.InstancedMesh(helmetGeo, helmetMat, MAX_VISUAL_SOLDIERS);
+    this.helmetMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.helmetMesh.castShadow = true;
+    this.helmetMesh.frustumCulled = false;
+
+    const visorGeo = new THREE.BoxGeometry(0.26, 0.095, 0.14);
+    visorGeo.translate(0, 0.91, -0.14);
     const visorMat = new THREE.MeshBasicMaterial({ color: leadColorHex });
     this.visorMesh = new THREE.InstancedMesh(visorGeo, visorMat, MAX_VISUAL_SOLDIERS);
     this.visorMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.visorMesh.frustumCulled = false;
 
-    const ringGeo = new THREE.RingGeometry(0.95, 1.15, 24);
+    const gunGeo = buildTrooperGunGeo();
+    const gunMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      roughness: 0.3,
+      metalness: 0.75,
+    });
+    this.gunMesh = new THREE.InstancedMesh(gunGeo, gunMat, MAX_VISUAL_SOLDIERS);
+    this.gunMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.gunMesh.castShadow = true;
+    this.gunMesh.frustumCulled = false;
+
+    const ringGeo = new THREE.RingGeometry(1.1, 1.35, 32);
     const ringMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.55,
+      opacity: 0.65,
     });
     this.shieldRing = new THREE.Mesh(ringGeo, ringMat);
     this.shieldRing.rotation.x = -Math.PI / 2;
     this.shieldRing.position.set(0, 0.06, this.z);
     this.shieldRing.visible = false;
 
-    scene.add(this.bodyMesh, this.visorMesh, this.shieldRing);
+    scene.add(this.bodyMesh, this.helmetMesh, this.visorMesh, this.gunMesh, this.shieldRing);
     for (let i = 0; i < MAX_VISUAL_SOLDIERS; i++) {
       this.muzzlePositions.push(new THREE.Vector3());
     }
@@ -116,6 +184,7 @@ export class SquadManager {
 
   reset(startingSoldiers: number, maxHp: number, leadColorHex: number): void {
     this.x = 0;
+    this.bankAngle = 0;
     this.soldierCount = Math.max(1, startingSoldiers);
     this.maxHp = maxHp;
     this.hp = maxHp;
@@ -180,6 +249,7 @@ export class SquadManager {
     if (this.invulnTimer > 0) this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     if (this.overdriveTimer > 0) this.overdriveTimer = Math.max(0, this.overdriveTimer - dt);
 
+    const prevX = this.x;
     const maxX = CORRIDOR_HALF_WIDTH - 0.75;
     if (this.dashDuration > 0) {
       this.dashDuration = Math.max(0, this.dashDuration - dt);
@@ -194,9 +264,20 @@ export class SquadManager {
     }
     this.x = Math.max(-maxX, Math.min(maxX, this.x));
 
+    const vx = dt > 0 ? (this.x - prevX) / dt : 0;
+    const targetBank = Math.max(-0.18, Math.min(0.18, -vx * 0.014));
+    this.bankAngle += (targetBank - this.bankAngle) * Math.min(1, dt * 12);
+
     this.ultCharge = Math.min(100, this.ultCharge + dt * 5.5 * ultChargeMult);
-    this.shieldRing.visible = this.invulnTimer > 0;
+    this.shieldRing.visible = this.invulnTimer > 0 || this.overdriveTimer > 0;
     this.shieldRing.position.set(this.x, 0.08, this.z);
+    if (this.overdriveTimer > 0) {
+      (this.shieldRing.material as THREE.MeshBasicMaterial).color.setHex(0xfacc15);
+      this.shieldRing.scale.setScalar(1 + Math.sin(this.time * 12) * 0.08);
+    } else {
+      (this.shieldRing.material as THREE.MeshBasicMaterial).color.setHex(0x38bdf8);
+      this.shieldRing.scale.setScalar(1);
+    }
 
     this.updateInstances();
   }
@@ -205,12 +286,14 @@ export class SquadManager {
     const layout = computeSquadCondense(this.soldierCount, MAX_VISUAL_SOLDIERS);
     const totalVis = layout.visualCount;
     this.bodyMesh.count = totalVis;
+    this.helmetMesh.count = totalVis;
     this.visorMesh.count = totalVis;
+    this.gunMesh.count = totalVis;
 
     let idx = 0;
     const cols = Math.min(7, Math.max(1, Math.ceil(Math.sqrt(totalVis))));
-    const spacingX = 0.68;
-    const spacingZ = 0.65;
+    const spacingX = 0.72;
+    const spacingZ = 0.68;
 
     for (let i = 0; i < totalVis; i++) {
       const row = Math.floor(i / cols);
@@ -218,40 +301,44 @@ export class SquadManager {
       const rowCount = Math.min(cols, totalVis - row * cols);
       const offsetX = (col - (rowCount - 1) / 2) * spacingX;
       const offsetZ = row * spacingZ;
-      const bob = Math.sin(this.time * 10 + i * 0.7) * 0.04;
+      const bob = Math.abs(Math.sin(this.time * 11 + i * 0.85)) * 0.07;
 
       let scale = 1;
       if (i < layout.commanders) {
-        scale = 1.48;
+        scale = 1.45;
         this.scratchColor.setHex(0xfacc15); // Gold Commander
       } else if (i < layout.commanders + layout.elites) {
-        scale = 1.24;
+        scale = 1.22;
         this.scratchColor.setHex(0x38bdf8); // Cyan Elite
       } else {
         scale = 1.0;
-        this.scratchColor.setHex(0x94a3b8); // Steel Trooper
+        this.scratchColor.setHex(0x60a5fa); // Tactical Blue Trooper
       }
 
       const wx = Math.max(-CORRIDOR_HALF_WIDTH + 0.35, Math.min(CORRIDOR_HALF_WIDTH - 0.35, this.x + offsetX));
       const wz = this.z + offsetZ;
 
-      this.scratchPos.set(wx, 0.43 * scale + bob, wz);
+      this.scratchEuler.set(0, 0, this.bankAngle);
+      this.scratchQuat.setFromEuler(this.scratchEuler);
+      this.scratchPos.set(wx, bob, wz);
       this.scratchScale.set(scale, scale, scale);
       this.scratchMatrix.compose(this.scratchPos, this.scratchQuat, this.scratchScale);
+
       this.bodyMesh.setMatrixAt(idx, this.scratchMatrix);
       this.bodyMesh.setColorAt(idx, this.scratchColor);
-
-      this.scratchPos.set(wx, 0.72 * scale + bob, wz - 0.18 * scale);
-      this.scratchMatrix.compose(this.scratchPos, this.scratchQuat, this.scratchScale);
+      this.helmetMesh.setMatrixAt(idx, this.scratchMatrix);
       this.visorMesh.setMatrixAt(idx, this.scratchMatrix);
+      this.gunMesh.setMatrixAt(idx, this.scratchMatrix);
 
-      this.muzzlePositions[idx]?.set(wx, 0.55 * scale, wz - 0.35);
+      this.muzzlePositions[idx]?.set(wx + 0.18 * scale, 0.58 * scale + bob, wz - 0.72 * scale);
       idx++;
     }
 
     this.bodyMesh.instanceMatrix.needsUpdate = true;
     if (this.bodyMesh.instanceColor) this.bodyMesh.instanceColor.needsUpdate = true;
+    this.helmetMesh.instanceMatrix.needsUpdate = true;
     this.visorMesh.instanceMatrix.needsUpdate = true;
+    this.gunMesh.instanceMatrix.needsUpdate = true;
   }
 
   getLayout(): SquadCondenseLayout {

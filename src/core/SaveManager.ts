@@ -21,6 +21,7 @@ export interface UserSettings {
   reducedMotion: boolean;
   screenShake: number;
   colorblindMode: boolean;
+  graphicsQuality: 'low' | 'medium' | 'high';
 }
 
 export interface PlayerSaveData {
@@ -64,6 +65,7 @@ export function createDefaultSave(): PlayerSaveData {
       reducedMotion: false,
       screenShake: 1,
       colorblindMode: false,
+      graphicsQuality: 'high',
     },
   };
 }
@@ -184,6 +186,12 @@ export function validateAndNormalizeSave(raw: unknown): PlayerSaveData {
       reducedMotion: typeof set['reducedMotion'] === 'boolean' ? set['reducedMotion'] : false,
       screenShake: clampFloat(set['screenShake'], 0, 1, 1),
       colorblindMode: typeof set['colorblindMode'] === 'boolean' ? set['colorblindMode'] : false,
+      graphicsQuality:
+        set['graphicsQuality'] === 'low' ||
+        set['graphicsQuality'] === 'medium' ||
+        set['graphicsQuality'] === 'high'
+          ? set['graphicsQuality']
+          : 'high',
     },
   };
 }

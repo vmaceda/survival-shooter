@@ -1,6 +1,32 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ObjectPool } from '../core/ObjectPool.ts';
 import { CORRIDOR_HALF_WIDTH, SPAWN_Z, SQUAD_Z } from './World.ts';
+
+function buildZombieBodyGeo(): THREE.BufferGeometry {
+  const legL = new THREE.CapsuleGeometry(0.085, 0.25, 4, 5);
+  legL.translate(-0.12, 0.21, 0);
+  const legR = new THREE.CapsuleGeometry(0.085, 0.25, 4, 5);
+  legR.translate(0.12, 0.21, 0);
+  const torso = new THREE.BoxGeometry(0.4, 0.48, 0.26);
+  torso.rotateX(0.14);
+  torso.translate(0, 0.62, 0.02);
+  const head = new THREE.SphereGeometry(0.19, 8, 7);
+  head.translate(0, 0.99, 0.08);
+  const armL = new THREE.BoxGeometry(0.12, 0.12, 0.44);
+  armL.translate(-0.26, 0.74, 0.24);
+  const armR = new THREE.BoxGeometry(0.12, 0.12, 0.44);
+  armR.translate(0.26, 0.74, 0.24);
+  return mergeGeometries([legL, legR, torso, head, armL, armR])!;
+}
+
+function buildZombieEyesGeo(): THREE.BufferGeometry {
+  const eyeL = new THREE.BoxGeometry(0.06, 0.045, 0.06);
+  eyeL.translate(-0.07, 1.0, 0.24);
+  const eyeR = new THREE.BoxGeometry(0.06, 0.045, 0.06);
+  eyeR.translate(0.07, 1.0, 0.24);
+  return mergeGeometries([eyeL, eyeR])!;
+}
 
 export type ZombieKind = 'shambler' | 'runner' | 'brute' | 'spitter';
 
@@ -88,10 +114,12 @@ export class EnemyManager {
   public readonly acidPools: AcidPool[] = [];
 
   private readonly mesh: THREE.InstancedMesh;
+  private readonly eyeMesh: THREE.InstancedMesh;
   private readonly scratchMatrix = new THREE.Matrix4();
   private readonly scratchPos = new THREE.Vector3();
   private readonly scratchScale = new THREE.Vector3();
   private readonly scratchQuat = new THREE.Quaternion();
+  private readonly scratchEuler = new THREE.Euler();
   private readonly scratchColor = new THREE.Color();
   private readonly acidGeo = new THREE.CircleGeometry(1.15, 16);
   private readonly acidMat = new THREE.MeshBasicMaterial({
@@ -119,13 +147,23 @@ export class EnemyManager {
       phase: 0,
     }));
 
-    const geo = new THREE.BoxGeometry(0.65, 1.1, 0.65);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
+    const geo = buildZombieBodyGeo();
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.1 });
     this.mesh = new THREE.InstancedMesh(geo, mat, MAX_ZOMBIES);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.mesh.castShadow = true;
+    this.mesh.receiveShadow = true;
     this.mesh.frustumCulled = false;
     this.mesh.count = 0;
-    scene.add(this.mesh);
+
+    const eyeGeo = buildZombieEyesGeo();
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+    this.eyeMesh = new THREE.InstancedMesh(eyeGeo, eyeMat, MAX_ZOMBIES);
+    this.eyeMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.eyeMesh.frustumCulled = false;
+    this.eyeMesh.count = 0;
+
+    scene.add(this.mesh, this.eyeMesh);
   }
 
   spawnZombie(kind: ZombieKind, hpScale = 1, x?: number, z = SPAWN_Z): boolean {
@@ -252,28 +290,36 @@ export class EnemyManager {
       let s = 1;
       let colorHex = 0x4ade80;
       if (zmb.kind === 'runner') {
-        s = 0.85;
+        s = 0.9;
         colorHex = 0xfacc15;
       } else if (zmb.kind === 'brute') {
-        s = 1.65;
+        s = 1.68;
         colorHex = 0xf97316;
       } else if (zmb.kind === 'spitter') {
-        s = 1.05;
+        s = 1.08;
         colorHex = 0xa3e635;
       }
       if (zmb.freezeTimer > 0) colorHex = 0x38bdf8;
 
-      this.scratchPos.set(zmb.x, 0.55 * s, zmb.z);
+      const sway = zmb.freezeTimer > 0 ? 0 : Math.sin(zmb.phase) * 0.14;
+      const bob = zmb.freezeTimer > 0 ? 0 : Math.abs(Math.sin(zmb.phase)) * 0.08;
+
+      this.scratchEuler.set(0.08, 0, sway);
+      this.scratchQuat.setFromEuler(this.scratchEuler);
+      this.scratchPos.set(zmb.x, bob, zmb.z);
       this.scratchScale.set(s, s, s);
       this.scratchMatrix.compose(this.scratchPos, this.scratchQuat, this.scratchScale);
       this.mesh.setMatrixAt(renderIdx, this.scratchMatrix);
+      this.eyeMesh.setMatrixAt(renderIdx, this.scratchMatrix);
       this.scratchColor.setHex(colorHex);
       this.mesh.setColorAt(renderIdx, this.scratchColor);
       renderIdx++;
     });
 
     this.mesh.count = renderIdx;
+    this.eyeMesh.count = renderIdx;
     this.mesh.instanceMatrix.needsUpdate = true;
+    this.eyeMesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
 
     // Update acid pools
@@ -303,6 +349,7 @@ export class EnemyManager {
     this.pool.releaseAll();
     this.grid.clear();
     this.mesh.count = 0;
+    this.eyeMesh.count = 0;
     this.killsThisRun = 0;
     for (const p of this.acidPools) {
       this.scene.remove(p.mesh);

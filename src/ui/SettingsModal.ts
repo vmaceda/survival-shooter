@@ -148,6 +148,27 @@ export class SettingsModal {
       );
     }
 
+    const qualityRow = el('div', { class: 'resource-row' });
+    for (const q of ['low', 'medium', 'high'] as const) {
+      const active = (this.settings.graphicsQuality ?? 'high') === q;
+      const qBtn = el(
+        'button',
+        {
+          type: 'button',
+          class: active ? 'btn btn-primary' : 'btn',
+          'aria-pressed': String(active),
+        },
+        q.toUpperCase(),
+      );
+      qBtn.addEventListener('click', () => {
+        this.settings.graphicsQuality = q;
+        this.onChange({ ...this.settings });
+        this.render();
+      });
+      qualityRow.appendChild(qBtn);
+    }
+    const qualityCard = el('div', { class: 'card' }, el('div', {}, 'Graphics Quality (Shadows & Bloom)'), qualityRow);
+
     const grid = el(
       'div',
       { class: 'grid-cards' },
@@ -155,6 +176,7 @@ export class SettingsModal {
       sfxSlider,
       musicSlider,
       shakeSlider,
+      qualityCard,
       el('div', { class: 'card' }, el('div', {}, 'Accessibility'), reducedBtn, cbBtn),
       controlsCard,
       resetSection,

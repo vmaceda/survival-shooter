@@ -9,6 +9,7 @@ import { EnemyManager, type ZombieKind } from './game/EnemyManager.ts';
 import { GateSystem } from './game/GateSystem.ts';
 import { SquadManager } from './game/SquadManager.ts';
 import { CAMPAIGN_STAGES, type GameMode, type RunPerkState } from './game/StageDirector.ts';
+import { VfxManager } from './game/VfxManager.ts';
 import { WeaponSystem } from './game/WeaponSystem.ts';
 import { World } from './game/World.ts';
 import { getFactionSynergy, getHeroById, getHeroEffectiveStats } from './meta/HeroRoster.ts';
@@ -35,6 +36,7 @@ const gates = new GateSystem(world.scene);
 const barrels = new BarrelSystem(world.scene);
 const enemies = new EnemyManager(world.scene);
 const boss = new BossManager(world.scene);
+const vfx = new VfxManager(world.scene, uiRoot);
 const debugOverlay = new DebugOverlay();
 
 let appState: AppState = 'MENU';
@@ -57,6 +59,8 @@ function applySettingsToRuntime(s: PlayerSaveData['settings']): void {
   document.documentElement.dataset['reducedMotion'] = String(s.reducedMotion);
   document.documentElement.dataset['colorblind'] = String(s.colorblindMode);
   gates.setColorblindMode(s.colorblindMode);
+  world.setQuality(s.graphicsQuality ?? 'high');
+  vfx.reducedMotion = s.reducedMotion;
 }
 applySettingsToRuntime(save.settings);
 
@@ -134,6 +138,7 @@ function startRun(mode: GameMode, stageNum: number): void {
   barrels.reset();
   enemies.reset();
   boss.clear();
+  vfx.reset();
 
   const stageDef = CAMPAIGN_STAGES[stageNum - 1] ?? CAMPAIGN_STAGES[0]!;
   world.setBiome(mode === 'campaign' ? stageDef.biomeIndex : 0);
@@ -173,6 +178,14 @@ function returnToMenu(): void {
   appState = 'MENU';
   audio.stopMusic();
   hud.setVisible(false);
+  vfx.reset();
+  enemies.reset();
+  gates.reset();
+  barrels.reset();
+  weapons.reset();
+  boss.clear();
+  const lead = getHeroById(save.deployedHeroIds[0]);
+  squad.reset(6, 100, lead.colorHex);
   shelterUI.setSave(save);
   shelterUI.setVisible(true);
 }
@@ -231,12 +244,18 @@ function triggerUltimate(): void {
 
   if (lead.ultimate === 'overdrive_barrage') {
     squad.overdriveTimer = 5.0;
+    vfx.spawnBurst(squad.x, 1.0, squad.z, 0xfacc15, 22, 7, 0.5, 0.45);
+    vfx.spawnPopup(squad.x, 1.8, squad.z, 'OVERDRIVE!', 'gold', world.camera);
   } else if (lead.ultimate === 'cryo_nova') {
     enemies.freezeAll(4.0, 45 * synergy.aoeRadiusMult);
+    vfx.spawnExplosion(0, -14, 14, 0x38bdf8);
+    vfx.spawnPopup(0, 2.0, -12, 'CRYO NOVA!', 'buff', world.camera);
     world.addShake(0.25, save.settings.reducedMotion, save.settings.screenShake);
   } else {
     // orbital_strike
     enemies.damageInRadius(0, -18, 12 * synergy.aoeRadiusMult, 220);
+    vfx.spawnExplosion(0, -18, 11 * synergy.aoeRadiusMult, 0xf97316);
+    vfx.spawnPopup(0, 2.5, -18, 'ORBITAL STRIKE!', 'crit', world.camera);
     if (boss.activeBoss) {
       if (boss.damageBoss(220)) {
         finishRun(true);
@@ -277,6 +296,11 @@ function fixedUpdate(dt: number): void {
           active.click();
         }
       }
+    }
+    if (appState === 'MENU') {
+      world.update(dt, 5.5);
+      squad.update(dt, 0, null, 0);
+      vfx.update(dt, world.camera);
     }
     return;
   }
@@ -381,6 +405,7 @@ function fixedUpdate(dt: number): void {
     synergy.aoeRadiusMult,
     hasTargets,
     audio,
+    (mx, my, mz, mColor) => vfx.spawnMuzzleFlash(mx, my, mz, mColor),
   );
 
   // Projectile collisions (Spatial Grid for zombies + gates + barrels + boss)
@@ -399,11 +424,14 @@ function fixedUpdate(dt: number): void {
         zmb.hp -= dmg;
         if (proj.aoeRadius > 0) {
           enemies.damageInRadius(proj.x, proj.z, proj.aoeRadius, proj.damage * 0.8);
+          vfx.spawnExplosion(proj.x, proj.z, proj.aoeRadius, 0xf97316);
           audio.play('explosion');
         } else {
+          vfx.spawnBurst(proj.x, 0.7, proj.z, proj.colorHex, 4, 4.5, 0.25, 0.2);
           audio.play('hit');
         }
         if (zmb.hp <= 0) {
+          vfx.spawnBurst(zmb.x, 0.6, zmb.z, zmb.kind === 'brute' ? 0xf97316 : 0x4ade80, 9, 6, 0.4, 0.32);
           enemies.pool.release(zIdx);
           enemies.killsThisRun++;
           squad.ultCharge = Math.min(100, squad.ultCharge + 1.4 * meta.ultChargeMult);
@@ -447,6 +475,8 @@ function fixedUpdate(dt: number): void {
         if (destroyed) {
           if (destroyed.kind === 'explosive') {
             enemies.damageInRadius(destroyed.x, destroyed.z, 5.2 * synergy.aoeRadiusMult, 140);
+            vfx.spawnExplosion(destroyed.x, destroyed.z, 5.2 * synergy.aoeRadiusMult, 0xf97316);
+            vfx.spawnPopup(destroyed.x, 1.4, destroyed.z, 'BOOM!', 'crit', world.camera);
             audio.play('explosion');
             world.addShake(0.32, save.settings.reducedMotion, save.settings.screenShake);
           } else {
@@ -454,6 +484,8 @@ function fixedUpdate(dt: number): void {
             const extraSoldiers = Math.round(2 * meta.crateBonusMult);
             squad.soldierCount += extraSoldiers;
             earnedRun.techCores += 1;
+            vfx.spawnBurst(destroyed.x, 0.8, destroyed.z, 0x22c55e, 14, 6, 0.45, 0.4);
+            vfx.spawnPopup(destroyed.x, 1.4, destroyed.z, `+${extraSoldiers} SQUAD`, 'buff', world.camera);
           }
         }
         return;
@@ -465,6 +497,10 @@ function fixedUpdate(dt: number): void {
       const g = gates.gates[gIdx]!;
       if (g.kind === 'math' && Math.abs(g.z - proj.z) < 0.6 && Math.abs(g.x - proj.x) < g.width * 0.5) {
         const flipped = gates.onGateShot(g);
+        vfx.spawnBurst(proj.x, 1.3, g.z, flipped ? 0x38bdf8 : 0xfef08a, flipped ? 14 : 4, 5, 0.3, 0.25);
+        if (flipped) {
+          vfx.spawnPopup(g.x, 2.1, g.z, 'FLIPPED!', 'buff', world.camera);
+        }
         audio.play(flipped ? 'gate_flip' : 'gate_tick');
         weapons.pool.release(pIdx);
         return;
@@ -475,10 +511,15 @@ function fixedUpdate(dt: number): void {
   gates.update(dt, scrollSpeed, squad.x, (g) => {
     if (g.kind === 'weapon' && g.weaponType) {
       weapons.setWeapon(g.weaponType, 12);
+      vfx.spawnBurst(squad.x, 1.0, squad.z, 0xc084fc, 16, 6, 0.45, 0.4);
+      vfx.spawnPopup(squad.x, 1.9, squad.z, g.weaponType.toUpperCase(), 'gold', world.camera);
       audio.play('pickup');
     } else {
       squad.applyMathGate(g.op, g.value);
-      audio.play(g.op === '+' || g.op === '×' ? 'gate_flip' : 'hit');
+      const isGood = g.op === '+' || g.op === '×';
+      vfx.spawnBurst(squad.x, 1.0, squad.z, isGood ? 0x38bdf8 : 0xef4444, 14, 6, 0.4, 0.35);
+      vfx.spawnPopup(squad.x, 1.9, squad.z, `${g.op}${g.value}`, isGood ? 'buff' : 'hazard', world.camera);
+      audio.play(isGood ? 'gate_flip' : 'hit');
     }
   });
 
@@ -499,6 +540,7 @@ function fixedUpdate(dt: number): void {
   });
 
   world.update(dt, scrollSpeed);
+  vfx.update(dt, world.camera);
 
   if (squad.soldierCount <= 0 || squad.hp <= 0) {
     finishRun(false);
@@ -558,5 +600,6 @@ const loop = new GameLoop(fixedUpdate, renderFrame, () => {
   }),
 };
 
+squad.reset(6, 100, getHeroById(save.deployedHeroIds[0]).colorHex);
 loop.start();
 shelterUI.setVisible(true);

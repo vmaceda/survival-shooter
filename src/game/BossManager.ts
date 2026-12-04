@@ -16,21 +16,108 @@ export interface ActiveBoss {
 export class BossManager {
   public activeBoss: ActiveBoss | null = null;
   private readonly bossMesh: THREE.Group;
+  private readonly coreMat: THREE.MeshBasicMaterial;
   private readonly telegraphMesh: THREE.Mesh;
+  private time = 0;
 
   constructor(private readonly scene: THREE.Scene) {
     this.bossMesh = new THREE.Group();
-    const torso = new THREE.Mesh(
-      new THREE.BoxGeometry(2.6, 3.2, 2.2),
-      new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.45 }),
+
+    const armorMat = new THREE.MeshStandardMaterial({
+      color: 0x7f1d1d,
+      roughness: 0.38,
+      metalness: 0.45,
+    });
+    const darkMetalMat = new THREE.MeshStandardMaterial({
+      color: 0x1e293b,
+      roughness: 0.35,
+      metalness: 0.75,
+    });
+    const skinMat = new THREE.MeshStandardMaterial({
+      color: 0xfca5a5,
+      roughness: 0.55,
+    });
+    this.coreMat = new THREE.MeshBasicMaterial({ color: 0xf97316 });
+
+    // Legs
+    const legGeo = new THREE.CapsuleGeometry(0.42, 0.9, 5, 8);
+    const legL = new THREE.Mesh(legGeo, darkMetalMat);
+    legL.position.set(-0.72, 0.75, 0);
+    legL.castShadow = true;
+    const legR = new THREE.Mesh(legGeo, darkMetalMat);
+    legR.position.set(0.72, 0.75, 0);
+    legR.castShadow = true;
+
+    // Hulking torso
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.3, 1.8), armorMat);
+    torso.position.set(0, 2.35, 0);
+    torso.castShadow = true;
+
+    // Glowing reactor core
+    const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.48, 0), this.coreMat);
+    core.position.set(0, 2.45, 0.88);
+
+    // Shoulder pauldrons + spikes
+    const pauldronGeo = new THREE.BoxGeometry(1.1, 0.95, 1.4);
+    const spikeGeo = new THREE.ConeGeometry(0.22, 0.85, 6);
+    const pL = new THREE.Mesh(pauldronGeo, darkMetalMat);
+    pL.position.set(-1.65, 3.25, 0);
+    pL.castShadow = true;
+    const pR = new THREE.Mesh(pauldronGeo, darkMetalMat);
+    pR.position.set(1.65, 3.25, 0);
+    pR.castShadow = true;
+    const sL = new THREE.Mesh(spikeGeo, this.coreMat);
+    sL.position.set(-1.75, 4.05, 0);
+    const sR = new THREE.Mesh(spikeGeo, this.coreMat);
+    sR.position.set(1.75, 4.05, 0);
+
+    // Heavy arms
+    const armGeo = new THREE.BoxGeometry(0.68, 1.9, 0.72);
+    const armL = new THREE.Mesh(armGeo, armorMat);
+    armL.position.set(-1.75, 1.95, 0.35);
+    armL.rotation.x = -0.35;
+    armL.castShadow = true;
+    const armR = new THREE.Mesh(armGeo, armorMat);
+    armR.position.set(1.75, 1.95, 0.35);
+    armR.rotation.x = -0.35;
+    armR.castShadow = true;
+
+    // Head + horns + glowing eyes
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.05, 1.15), skinMat);
+    head.position.set(0, 4.05, 0.25);
+    head.castShadow = true;
+
+    const hornL = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.7, 6), darkMetalMat);
+    hornL.position.set(-0.55, 4.65, 0.2);
+    hornL.rotation.z = 0.45;
+    const hornR = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.7, 6), darkMetalMat);
+    hornR.position.set(0.55, 4.65, 0.2);
+    hornR.rotation.z = -0.45;
+
+    const eyeGeo = new THREE.BoxGeometry(0.22, 0.14, 0.15);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+    const eyeL = new THREE.Mesh(eyeGeo, eyeMat);
+    eyeL.position.set(-0.26, 4.12, 0.82);
+    const eyeR = new THREE.Mesh(eyeGeo, eyeMat);
+    eyeR.position.set(0.26, 4.12, 0.82);
+
+    this.bossMesh.add(
+      legL,
+      legR,
+      torso,
+      core,
+      pL,
+      pR,
+      sL,
+      sR,
+      armL,
+      armR,
+      head,
+      hornL,
+      hornR,
+      eyeL,
+      eyeR,
     );
-    torso.position.y = 1.6;
-    const head = new THREE.Mesh(
-      new THREE.BoxGeometry(1.4, 1.2, 1.4),
-      new THREE.MeshStandardMaterial({ color: 0xfca5a5, roughness: 0.5 }),
-    );
-    head.position.set(0, 3.5, 0.2);
-    this.bossMesh.add(torso, head);
     this.bossMesh.visible = false;
 
     this.telegraphMesh = new THREE.Mesh(
@@ -79,15 +166,20 @@ export class BossManager {
 
   update(dt: number, squadX: number, onLaneHit: (damage: number) => void): void {
     if (!this.activeBoss) return;
+    this.time += dt;
     const b = this.activeBoss;
-    // Gentle lateral pacing
-    b.x = Math.sin(performance.now() * 0.0012) * (CORRIDOR_HALF_WIDTH - 2.2);
-    this.bossMesh.position.set(b.x, 0, b.z);
+
+    // Lateral pacing + heavy stomp bob
+    b.x = Math.sin(this.time * 1.15) * (CORRIDOR_HALF_WIDTH - 2.2);
+    const stompY = Math.abs(Math.sin(this.time * 4.5)) * 0.14;
+    this.bossMesh.position.set(b.x, stompY, b.z);
 
     if (b.telegraphLaneX !== null) {
       b.telegraphTimer -= dt;
       this.telegraphMesh.visible = true;
       this.telegraphMesh.position.set(b.telegraphLaneX, 0.05, (b.z + SQUAD_Z) * 0.5);
+      const pulse = 0.35 + Math.abs(Math.sin(this.time * 18)) * 0.4;
+      (this.telegraphMesh.material as THREE.MeshBasicMaterial).opacity = pulse;
       if (b.telegraphTimer <= 0) {
         if (Math.abs(squadX - b.telegraphLaneX) < 1.7) {
           onLaneHit(35);
